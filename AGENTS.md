@@ -4,7 +4,7 @@ Rules for agents working in this repo. What the starter is, install and usage: [
 
 ## What it is
 
-Django Startr generates CRUD from Django models: views, forms, URLs, admin and templates, with `python manage.py startr <app>`. It also ships the admin skin, the nav (dock, tiers, user menu) and the delete confirmation. Everything is in `django_startr/`.
+Django Startr generates CRUD from Django models: views, forms, URLs, admin and templates, with `python manage.py startr <app>`. It also ships the admin skin, the nav (dock, tiers, user menu), the delete confirmation, and `django_startr.account` (a person's account page and two-step sign-in). Everything is in `django_startr/`.
 
 ## Install order
 
@@ -31,6 +31,7 @@ All are optional; the README tables are the reference. The families:
 
 - Nav: `STARTR_NAV_ORDER`, `_HIDE`, `_LABEL`, `_EXTRA`, `_ANON`, `_PRIMARY`, `_DOCK`, `_GROUPS`, `_ICONS`, `_MENU` (the user menu's back-office pages).
 - Admin: `STARTR_ADMIN_TITLE`, `STARTR_ADMIN_NAV`, `STARTR_ADMIN_SMART_SELECT`.
+- Accounts: `STARTR_TWO_STEP`, `STARTR_SECRETS_KEY_ENV`, `STARTR_INSTANCE_LABEL`, `STARTR_SSO_BACKENDS`, `STARTR_ACCOUNT_SECTIONS` (`django_startr/account/__init__.py`).
 - Pages: `STARTR_BASE_TEMPLATE`, `STARTR_DELETE_CONFIRM`, `STARTR_DELETE_BUTTON_STYLE`, `STARTR_READONLY_MODELS`, `STARTR_STYLE_URL`.
 
 ## Tests
@@ -40,6 +41,12 @@ The suite runs inside a consumer's container, because it needs that project's Dj
 ```bash
 docker exec -e DJANGO_SETTINGS_MODULE= <trellis container> python -m unittest django_startr.tests
 ```
+
+`django_startr.account` needs a database and a real URLconf, so its tests run under the consumer's own settings: `python manage.py test django_startr.account`. Every consumer's `make test` includes them.
+
+## What belongs here
+
+Whatever two of our Django apps both need. Before writing plumbing in one app, look here, then in its siblings; if a sibling has it, move it here and let both use it. A project keeps only what is its own: its words, its settings and its sections.
 
 ## How changes flow
 

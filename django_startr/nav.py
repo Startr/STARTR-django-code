@@ -411,7 +411,13 @@ def user_context(request):
             break
         except NoReverseMatch:
             continue
+    try:
+        account_url = reverse("account:home")  # django_startr.account, when the project has it
+    except NoReverseMatch:
+        account_url = None
     return {
+        "account_url": account_url,
+        "account_item": {"slug": "lead", "name": "account:home"},  # the person icon
         "user_name": name,
         "user_email": email if email and email != name else "",
         "user_initials": initials,

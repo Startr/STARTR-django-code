@@ -193,7 +193,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ('price',)
 ```
 
-The admin is named "Startr Admin" in its header and browser title. Set `STARTR_ADMIN_TITLE` in settings to use another name. A project that names its own admin keeps that name, whether it sets `admin.site.site_header` or uses an `AdminSite` subclass.
+The admin is named after your project in its header, its round mark and the browser title: `STARTR_ADMIN_TITLE`, else `STARTR_APP_NAME`, else plain "Admin". A project that names its own admin keeps that name, whether it sets `admin.site.site_header` or uses an `AdminSite` subclass.
 
 ### The admin skin
 
@@ -212,9 +212,22 @@ Put `django_startr` ahead of the admin and Log out answers 500, because the pack
 
 Django's sidebar goes only when the skin's `admin/base_site.html` is the one served. If your project overrides that template, or lists the skin after the admin, the sidebar stays and `manage.py check` says so (`startr.W001`). It also warns when the template engine lacks `django.template.context_processors.request` (`startr.W002`), since the tiers could not mark the current page.
 
+The header's first link, in place of Django's "View site", leads back to your app. Your own links follow it, then Documentation, Change password and Log out. The sign-in card ends with the same link back and, when you name one, a support address.
+
+```python
+STARTR_APP_NAME = "Store"           # the header and the card say "Back to Store"
+STARTR_APP_URL = "/store/"          # and link here
+STARTR_ADMIN_LINKS = [("Help desk", "https://help.example.com/")]
+STARTR_SUPPORT_EMAIL = "help@example.com"
+```
+
 | Setting | Meaning |
 | --- | --- |
-| `STARTR_ADMIN_TITLE` | The admin's name. Default "Startr Admin". |
+| `STARTR_APP_NAME` | Your app's name, as in "Back to Store", the header's first link. The admin also takes it as its name when `STARTR_ADMIN_TITLE` is unset. Unset, the link keeps Django's "View site". |
+| `STARTR_APP_URL` | Where that link goes. Default: the admin site's `site_url`, which is `/` unless you change it. A site with `site_url = None` and no `STARTR_APP_URL` shows no link. |
+| `STARTR_ADMIN_LINKS` | `[(label, url), ...]`, shown after the link back, in this order. Default none. A pair with an empty url is skipped. |
+| `STARTR_SUPPORT_EMAIL` | The sign-in card's "Need help?" line, as a mail link. Unset, the card has no such line. |
+| `STARTR_ADMIN_TITLE` | The admin's name. Default `STARTR_APP_NAME`, else "Admin". |
 | `STARTR_ADMIN_NAV` | Default `True`. `False` keeps Django's sidebar and breadcrumbs and draws no tiers. A custom `AdminSite` gets tiers by setting `enable_nav_sidebar = False`. |
 | `STARTR_ADMIN_SMART_SELECT` | Default `False`. `True` turns every single `<select>` in the admin into a type-to-filter box. |
 | `STARTR_STYLE_URL` | The kit's stylesheet: a full URL, or a static path for a vendored copy. |
@@ -361,6 +374,28 @@ The blocked check runs twice on purpose. The template hides the Confirm button, 
 | `STARTR_DELETE_BUTTON_STYLE` | `startr.style` inline props for the control. Default `'--size: 0.6rem; --p: 0.4rem; --ml: 1rem;'`. |
 
 All settings are optional.
+
+## 👤 Accounts and two-step sign-in
+
+`django_startr.account` is a person's own page (`/accounts/`): name, password, two-step sign-in, other signed-in devices, then the project's own sections. Two-step sign-in asks for a code from an authenticator app after the password, with ten recovery codes and a lock after five wrong tries.
+
+1. `pip install cryptography segno`. Django 5.1 or later.
+2. `INSTALLED_APPS`: add `"django_startr.account"`, then run `migrate`.
+3. `MIDDLEWARE`: add `"django_startr.account.middleware.TwoStepMiddleware"` after `AuthenticationMiddleware` and before `LoginRequiredMiddleware`. A middleware of your own that ends sessions with no signed-in person goes before it.
+4. Jinja2 `DIRS`: add `django_startr.account.TEMPLATES`.
+5. URLs: `path("accounts/", include("django_startr.account.urls"))`, after your login and logout.
+6. Your `LoginView`: `form_class = django_startr.account.forms.LoginForm`. The admin's sign-in gets its lock by itself.
+7. In your shell, leave the nav out while `halfway` is set: no page opens yet.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `STARTR_TWO_STEP` | Asks everyone for a second step | `False` |
+| `STARTR_SECRETS_KEY_ENV` | Names the environment variable with the key for stored secrets (`django_startr/sealed.py`) | `STARTR_SECRETS_KEY` |
+| `STARTR_INSTANCE_LABEL` | Tells two installs apart in an authenticator app | empty |
+| `STARTR_SSO_BACKENDS` | Auth backends whose sign-ins bring their own second step | none |
+| `STARTR_ACCOUNT_SECTIONS` | Dotted callables, `f(request)` giving `{"title", "template", ...}` or `None` | none |
+
+`manage.py two_step list`, `unlock USERNAME` and `reset USERNAME` run it from the server. `manage.py check` refuses two-step sign-in without its key (`startr.E010`) or with the middleware out of order (`startr.E011`). Its tests run inside your project: `manage.py test django_startr.account`.
 
 ## 📋 Best Practices
 

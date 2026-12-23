@@ -1,0 +1,71 @@
+{% extends base %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+{# A person's own account (django_startr/account/views.py). Plain forms, no script. #}
+{% from "startr_account/_looks.html" import card_p, hint_p, h2_p, field_p, text_p, alert_p, go_p, no_p %}
+{% macro field(f, auto) %}<label style="{{ field_p }}"><span>{{ f.label }}</span>
+  <input type="{{ 'password' if auto.endswith('password') else 'text' }}" name="{{ f.html_name }}" autocomplete="{{ auto }}"{% if not auto.endswith('password') %} value="{{ f.value() or '' }}"{% else %} required{% endif %} style="{{ text_p }}">
+  {% for error in f.errors %}<span role="alert" style="--c:var(--red); --size:.85rem;">{{ error }}</span>{% endfor %}</label>{% endmacro %}
+<article style="--maxw:40rem; --m:0 auto; --p:0 0 2rem; --d:grid; --g:1.25rem;">
+<header style="--d:grid; --g:.25rem;">
+  <h1 style="--size:1.6rem; --lh:1.15; --m:0;">{{ page_title }}</h1>
+  <p style="{{ hint_p }}">Signed in as {{ person.get_username() }}{% if person.email and person.email != person.get_username() %}, {{ person.email }}{% endif %}.{% if not elsewhere %} An admin can change your email.{% endif %}</p>
+</header>
+
+{% if elsewhere %}
+<section style="{{ card_p }}"><h2 style="{{ h2_p }}">Your name and password</h2>
+  <p style="--m:0;">You sign in through your organization, so they are kept there.</p></section>
+{% else %}
+<section style="{{ card_p }}" aria-labelledby="name-h">
+  <h2 id="name-h" style="{{ h2_p }}">Your name</h2>
+  <form method="post" data-swap-off style="--d:grid; --g:.9rem; --m:0;">{{ csrf_input }}
+    <div style="--d:grid; --g:.9rem; --gtc-sm:1fr 1fr;">{{ field(name_form.first_name, "given-name") }}{{ field(name_form.last_name, "family-name") }}</div>
+    <button name="do" value="name" style="{{ no_p }} --w-sm:auto; --js-sm:start;">Save your name</button>
+  </form>
+</section>
+
+<section style="{{ card_p }}" aria-labelledby="password-h">
+  <h2 id="password-h" style="{{ h2_p }}">Your password</h2>
+  <details{% if password_open %} open{% endif %} style="--m:0;">
+    <summary style="--cur:pointer; --p:.35rem 0;">Change it</summary>
+    <form method="post" data-swap-off style="--d:grid; --g:.9rem; --m:.75rem 0 0;">{{ csrf_input }}
+      {% for error in password_form.non_field_errors() %}<p role="alert" style="{{ alert_p }}">{{ error }}</p>{% endfor %}
+      <input type="text" name="username" value="{{ person.get_username() }}" autocomplete="username" hidden>
+      {{ field(password_form.old_password, "current-password") }}
+      {{ field(password_form.new_password1, "new-password") }}
+      {{ field(password_form.new_password2, "new-password") }}
+      <p style="{{ hint_p }}">Your other devices are signed out when it changes.</p>
+      <button name="do" value="password" style="{{ go_p }} --w-sm:auto; --js-sm:start;">Change your password</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% if two_step %}
+<section style="{{ card_p }}" aria-labelledby="two-h">
+  <h2 id="two-h" style="{{ h2_p }}">Two-step sign-in</h2>
+  <p style="--m:0;">It is on. You have <strong>{{ codes_left }}</strong> recovery {{ "code" if codes_left == 1 else "codes" }} left.</p>
+  <p style="--m:0;"><a href="{{ url('account:two_step') }}">New recovery codes, or a new phone</a></p>
+</section>
+{% endif %}
+
+{% if others is not none %}
+<section style="{{ card_p }}" aria-labelledby="other-h">
+  <h2 id="other-h" style="{{ h2_p }}">Your other devices</h2>
+  {% if others %}
+  <p style="--m:0;">You are signed in on {{ others }} other device{{ "" if others == 1 else "s" }} or browser{{ "" if others == 1 else "s" }}.</p>
+  <form method="post" data-swap-off style="--m:0;">{{ csrf_input }}<button name="do" value="others" style="{{ no_p }} --w-sm:auto;">Sign out everywhere else</button></form>
+  {% else %}<p style="--m:0;">You are signed in only here.</p>{% endif %}
+</section>
+{% endif %}
+
+{% for section in sections %}
+<section style="{{ card_p }}">
+  <h2 style="{{ h2_p }}">{{ section.title }}</h2>
+  {% include section.template %}
+</section>
+{% endfor %}
+</article>
+{% endblock %}

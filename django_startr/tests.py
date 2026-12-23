@@ -406,14 +406,22 @@ class RuntimeLayerTest(unittest.TestCase):
 
 @unittest.skipUnless(HAS_DJANGO, "Django not installed; run this suite in a container")
 class AdminBrandTest(unittest.TestCase):
-    """Every consumer's admin said "Django administration" (2026-09-28)."""
+    """Every consumer's admin said "Django administration" (2026-09-28). Then every
+    one said "Startr Admin", Trellis's team sign-in included (2026-10-29): the name
+    is the project's, and a project that names nothing gets plain "Admin"."""
 
-    def test_an_untouched_site_becomes_startr_admin(self):
+    def test_an_untouched_site_takes_the_projects_name(self):
         from django.contrib.admin import AdminSite
-        from .apps import DEFAULT_ADMIN_TITLE, brand_admin
-        site = AdminSite()
-        brand_admin(site, DEFAULT_ADMIN_TITLE)
-        self.assertEqual((site.site_header, site.site_title), ("Startr Admin", "Startr Admin"))
+        from django.test import override_settings
+        from .apps import admin_title, brand_admin
+        unset = {"STARTR_ADMIN_TITLE": "", "STARTR_APP_NAME": ""}
+        for given, title in (({}, "Admin"),
+                             ({"STARTR_APP_NAME": "Widgets"}, "Widgets"),
+                             ({"STARTR_APP_NAME": "Widgets", "STARTR_ADMIN_TITLE": "Widget desk"}, "Widget desk")):
+            site = AdminSite()
+            with override_settings(**{**unset, **given}):
+                brand_admin(site, admin_title())
+            self.assertEqual((site.site_header, site.site_title), (title, title), given)
 
     def test_a_title_the_project_set_is_kept(self):
         """A subclass attribute and an instance attribute both win, as in the frontend-ux path's our_site."""
@@ -425,7 +433,7 @@ class AdminBrandTest(unittest.TestCase):
 
         site = ProjectSite()
         site.site_header = "Our Admin"
-        brand_admin(site, "Startr Admin")
+        brand_admin(site, "Admin")
         self.assertEqual((site.site_header, site.site_title), ("Our Admin", "Education Admin Portal"))
 
 
@@ -1147,6 +1155,23 @@ class AdminSkinTest(unittest.TestCase):
         site.register(Widget)
         return site
 
+    def user_tools(self, site=None):
+        """The header's links, the way back first."""
+        return self.page(site).split('id="user-tools"', 1)[1].split("</div>", 1)[0]
+
+    def login_page(self, site=None):
+        """The sign-in as the admin's login view renders it, for a visitor."""
+        from django.contrib.auth.forms import AuthenticationForm
+        from django.contrib.auth.models import AnonymousUser
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+        site = site or self.site
+        request = RequestFactory().get("/admin/login/")
+        request.user = AnonymousUser()
+        context = {**site.each_context(request), "title": "Log in", "app_path": "/admin/login/",
+                   "form": AuthenticationForm(request), "next": "/admin/"}
+        return render_to_string("admin/login.html", context, request=request)
+
     def test_the_skin_is_served_ahead_of_the_admin_and_the_admin_wins_the_rest(self):
         from pathlib import Path
         from django.template.loader import get_template
@@ -1236,6 +1261,70 @@ class AdminSkinTest(unittest.TestCase):
         self.assertIn("root", html.split('class="welcome"', 1)[1].split("</span>", 1)[0])
         self.assertNotIn("--d:none", html.split("<header", 1)[1].split("</header>", 1)[0])
         self.assertIn("#user-tools .welcome { position: absolute;", html)
+
+    def test_the_header_leads_back_to_the_app_then_the_projects_links_then_djangos(self):
+        """"View site" went to "/", which in Trellis is no page of the app's (2026-10-29)."""
+        from django.test import override_settings
+        from django.urls import set_urlconf
+        site = self.site
+
+        class Urls:  # admindocs' root as well, so Documentation shows
+            urlpatterns = [path("admin/doc/", _view, name="django-admindocs-docroot"), path("admin/", site.urls)]
+
+        set_urlconf(Urls)
+        links = [("Help desk", "https://help.example.invalid/"), ("Chat", "/chat/"), ("Not here", "")]
+        with override_settings(STARTR_APP_NAME="Widgets", STARTR_APP_URL="/widgets/", STARTR_ADMIN_LINKS=links):
+            tools = self.user_tools()
+        self.assertNotIn("View site", tools)
+        self.assertNotIn("Not here", tools)
+        marks = ['<a href="/widgets/" data-admin-app>Back to Widgets</a>',
+                 '<a href="https://help.example.invalid/" data-admin-link>Help desk</a>',
+                 '<a href="/chat/" data-admin-link>Chat</a>',
+                 ">Documentation</a>", ">Change password</a>", ">Log out</button>"]
+        at = [tools.find(mark) for mark in marks]
+        self.assertNotIn(-1, at, tools)
+        self.assertEqual(at, sorted(at))
+
+    def test_the_way_back_goes_to_the_sites_own_url_unless_the_project_names_one(self):
+        from django.test import override_settings
+        with override_settings(STARTR_APP_NAME="", STARTR_APP_URL="", STARTR_ADMIN_LINKS=()):
+            self.assertIn('<a href="/" data-admin-app>View site</a>', self.user_tools())
+            self.assertNotIn("data-admin-link", self.user_tools())
+            with override_settings(STARTR_APP_NAME="Widgets"):
+                self.assertIn('<a href="/" data-admin-app>Back to Widgets</a>', self.user_tools())
+            self.site.site_url = None
+            self.assertNotIn("data-admin-app", self.user_tools())
+            with override_settings(STARTR_APP_URL="/widgets/"):
+                self.assertIn('<a href="/widgets/" data-admin-app>View site</a>', self.user_tools())
+
+    def test_the_sign_in_card_shares_the_way_back_and_names_support_only_when_told(self):
+        """The card linked "Home" to "/" and sent every project's users to support@startr.cloud."""
+        from django.test import override_settings
+        with override_settings(STARTR_APP_NAME="Widgets", STARTR_APP_URL="/widgets/", STARTR_SUPPORT_EMAIL=""):
+            card = self.login_page().split("data-admin-login", 1)[1]
+        self.assertIn('<a href="/widgets/" data-admin-app>Back to Widgets</a>', card)
+        self.assertNotIn("Need help?", card)
+        self.assertNotIn("startr.cloud", card)
+        with override_settings(STARTR_SUPPORT_EMAIL="help@example.invalid"):
+            card = self.login_page().split("data-admin-login", 1)[1]
+        self.assertIn('Need help? Contact <a href="mailto:help@example.invalid">help@example.invalid</a>', card)
+        self.site.site_url = None  # no way back and no address: no empty line under the form
+        with override_settings(STARTR_APP_URL="", STARTR_SUPPORT_EMAIL=""):
+            self.assertNotIn("--c:var(--text-muted);", self.login_page().split("data-admin-login", 1)[1])
+
+    def test_a_project_that_names_nothing_sees_no_startr_name(self):
+        """No "Startr" default anywhere: the admin is "Admin" and its mark "A"."""
+        from django.contrib import admin
+        from .apps import admin_title, brand_admin
+        self.assertEqual((admin.site.site_header, admin.site.site_title), ("Admin", "Admin"))
+        site = self._site()
+        brand_admin(site, admin_title())
+        page, login = self.page(site), self.login_page(site)
+        # The header, the browser title and the sign-in; the sidebar lists this suite's own app, Django_Startr.
+        for html in (page.split("<header", 1)[1].split("</header>", 1)[0], page.split("</title>", 1)[0], login):
+            self.assertNotIn("Startr", html)
+        for html in (page, login):
+            self.assertRegex(html, r"data-admin-mark[^>]*>A</span>")
 
     def test_smart_select_is_opt_in_and_names_its_input(self):
         from django.test import override_settings

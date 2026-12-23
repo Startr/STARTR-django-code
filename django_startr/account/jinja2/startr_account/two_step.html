@@ -1,0 +1,69 @@
+{% extends base %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+{# Two-step sign-in (django_startr/account/views.py). Plain forms, no script. #}
+{% from "startr_account/_looks.html" import card_p, hint_p, go_p, no_p, in_p, alert_p %}
+{% macro digits(id) %}<input id="{{ id }}" name="code" required autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" style="{{ in_p }}">{% endmacro %}
+<article style="--maxw:30rem; --m:0 auto; --p:0 0 2rem; --d:grid; --g:1rem;">
+<h1 style="--size:1.6rem; --lh:1.15; --m:0;">{{ page_title }}</h1>
+{% if problem %}<p role="alert" style="{{ alert_p }}">{{ problem }}</p>{% endif %}
+
+{% if step == "setup" %}
+<p style="--m:0;">A password alone does not open {{ app }}. You need an authenticator app on your phone, such as the one built into your phone's password manager.</p>
+<form method="post" data-swap-off style="{{ card_p }}">
+  {{ csrf_input }}<input type="hidden" name="do" value="setup"><input type="hidden" name="next" value="{{ next }}">
+  {% if picture %}<p style="--m:0;"><strong>1.</strong> In the app, add an account and scan this.</p>
+  <div role="img" aria-label="QR code for your authenticator app" style="--ta:center;">{{ picture }}</div>{% endif %}
+  <p style="{{ hint_p }}">On this phone already? <a href="{{ address }}">Open it in your app</a>, or type this key there: <code style="--wb:break-word; --d:block; --mt:.35rem; --p:.5rem .7rem; --size:.95rem; --bg:var(--primary-tint); --c:var(--text-main);">{{ key }}</code></p>
+  <label for="code">{% if picture %}<strong>2.</strong> {% endif %}Type the six digits the app shows.</label>
+  {{ digits("code") }}
+  <button style="{{ go_p }}">Turn it on</button>
+</form>
+
+{% elif step == "code" %}
+<form method="post" data-swap-off style="{{ card_p }}">
+  {{ csrf_input }}<input type="hidden" name="do" value="code"><input type="hidden" name="next" value="{{ next }}">
+  <label for="code">The six digits in your authenticator app</label>
+  {{ digits("code") }}
+  <button style="{{ go_p }}">Sign in</button>
+</form>
+<details>
+  <summary style="--cur:pointer; --p:.5rem 0;">No phone with you? Use a recovery code</summary>
+  <form method="post" data-swap-off style="{{ card_p }} --mt:.5rem;">
+    {{ csrf_input }}<input type="hidden" name="do" value="code"><input type="hidden" name="next" value="{{ next }}">
+    <label for="recovery">One of the ten codes you kept. Each works once.</label>
+    <input id="recovery" name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" style="{{ in_p }}">
+    <button style="{{ go_p }}">Sign in</button>
+  </form>
+  <p style="{{ hint_p }} --mt:.75rem;">Lost both? Ask whoever runs {{ app }} to reset your two-step sign-in.</p>
+</details>
+
+{% elif step == "codes" %}
+<p style="--m:0;">If you lose your phone, one of these signs you in. Each works once. <strong>This is the only time they are shown.</strong> Keep them in your password manager, or on paper.</p>
+<ol data-cy="recovery-codes" style="{{ card_p }} --gtc:1fr 1fr; --lis:none; --ff:var(--font-mono); --size:1.1rem;">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ol>
+<a href="{{ next }}" data-swap-off style="{{ go_p }} --td:none; --ta:center;">I have kept them</a>
+
+{% elif step == "yours" %}
+<p style="--m:0;">It is on. You have <strong>{{ left }}</strong> recovery {{ "code" if left == 1 else "codes" }} left.</p>
+<form method="post" data-swap-off style="{{ card_p }}">
+  {{ csrf_input }}
+  <label for="code">To change anything, type the six digits your app shows now.</label>
+  {{ digits("code") }}
+  <button name="do" value="codes" style="{{ no_p }}">Make ten new recovery codes</button>
+  <button name="do" value="move" style="{{ no_p }}">Move to a new phone</button>
+  <p style="{{ hint_p }}">New codes replace the old ones. After a move, the old phone's codes stop working and your other devices are signed out.</p>
+</form>
+<p style="--m:0;"><a href="{{ url('account:home') }}">Back to your account</a></p>
+
+{% else %}
+<p style="--m:0;">{{ app }} cannot read the key that protects sign-ins. Whoever runs it has to put it back; nothing you type here will help.</p>
+{% endif %}
+
+{% if halfway %}
+<form method="post" data-swap-off style="--m:0;">{{ csrf_input }}<input type="hidden" name="do" value="leave">
+  <button style="--m:0; --p:.5rem 0; --b:0; --bg:transparent; --boxs:none; --c:var(--links); --weight:400; --cur:pointer;">Sign in as someone else</button></form>
+{% endif %}
+</article>
+{% endblock %}

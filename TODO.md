@@ -112,6 +112,8 @@ Migrating from DTL meta-templates to Jinja2. Plan and rationale in
 - [ ] **Consumer upgrades**: nothing is forced, submodule pins hold
   - [ ] Every consumer moving past 090cd94 (2026-10-18): list `django_startr.admin_skin` before `django.contrib.admin` and `django_startr` after it; otherwise the admin skin and tiers stay off and `manage.py check` says `startr.W001`
   - [ ] WEB-Django: add a Jinja2 backend, regenerate `experiences`, move the pin
+  - [ ] Every consumer taking the admin header (2026-10-29): set `STARTR_APP_NAME` and `STARTR_APP_URL`, or the header keeps Django's "View site" and the title reads "Admin" (was "Startr Admin"); `STARTR_ADMIN_LINKS` and `STARTR_SUPPORT_EMAIL` as wanted
+  - [ ] lt2d_school_admin (Django 3.1) and WEB-codezy snapmerge (Django 3.0.7, `url()`): no package until Django 4.2; both show stock "View site" today
   - [ ] Publish `1.0.0` to PyPI once the gold test passes
 
 - [ ] **Generator output improvements**

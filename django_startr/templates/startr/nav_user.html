@@ -15,6 +15,7 @@ wrapper with --ml:auto); looks are inline props with kit tokens.
       <strong style="--d:block; --size:.95rem;">{{ user_name }}</strong>
       {% if user_email %}<span style="--d:block; --size:.8rem; --c:{{ muted }};">{{ user_email }}</span>{% endif %}
     </div>
+    {% if account_url %}<a href="{{ account_url }}" style="{{ link_s }}">{% nav_icon account_item %}<span>Your account</span></a>{% endif %}
     {% for item in top %}
     <a href="{{ item.url }}" data-swap-target="main"{% if item.current %} aria-current="page"{% endif %} style="{{ link_s }}">{% nav_icon item %}<span>{{ item.label }}</span></a>
     {% endfor %}

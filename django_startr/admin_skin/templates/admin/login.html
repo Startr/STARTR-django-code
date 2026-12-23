@@ -1,7 +1,9 @@
-{% extends "admin/login.html" %}{% load i18n %}{% comment %}
-The admin sign-in as one card: the brand mark, the site's name, the form.
-Django's login view supplies site_header, form, app_path and next; nothing
-here reverses a route a project may not have. The field ids stay Django's.
+{% extends "admin/login.html" %}{% load i18n startr_nav %}{% comment %}
+The admin sign-in as one card: the brand mark, the site's name, the form, and
+under it the header's way back to the app and, when the project names one, its
+support address (STARTR_SUPPORT_EMAIL). Django's login view supplies
+site_header, site_url, form, app_path and next; nothing here reverses a route
+a project may not have. The field ids stay Django's.
 {% endcomment %}
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }}{% endblock %}
 
@@ -52,6 +54,9 @@ here reverses a route a project may not have. The field ids stay Django's.
     <input type="submit" value="{% translate 'Log in' %}" style="--w:100%; --mt:.25rem;">
   </form>
 
-  <p style="--m:0; --size:.85rem; --c:var(--text-muted);"><a href="/">{% translate 'Home' %}</a> · Need help? Contact support@startr.cloud</p>
+  {% startr_app_link as app %}{% startr_support_email as support_email %}
+  {% if app or support_email %}
+  <p style="--m:0; --size:.85rem; --c:var(--text-muted);">{% if app %}<a href="{{ app.url }}" data-admin-app>{{ app.label }}</a>{% endif %}{% if app and support_email %} · {% endif %}{% if support_email %}{% blocktranslate %}Need help? Contact <a href="mailto:{{ support_email }}">{{ support_email }}</a>{% endblocktranslate %}{% endif %}</p>
+  {% endif %}
 </div>
 {% endblock %}

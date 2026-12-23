@@ -6,9 +6,11 @@ Django's dark mode and theme toggle are left out (dark-mode-vars below), so
 the admin is light unless the project sets data-theme="dark", which flips the
 kit's tokens and with them the map. The header carries the nav as tiers from
 the admin's own app list exactly when the sidebar is off (django_startr.admin_skin
-turns it off when this template is the one served). The admin's markup stays
-Django's, which is why the <style> block below is the one place this package
-ships CSS.
+turns it off when this template is the one served). Its links lead back to the
+app first ("Back to <STARTR_APP_NAME>", in place of Django's "View site"),
+then the project's STARTR_ADMIN_LINKS, then Django's own. The admin's markup
+stays Django's, which is why the <style> block below is the one place this
+package ships CSS.
 {% endcomment %}
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
 
@@ -100,7 +102,8 @@ ships CSS.
     <div id="user-tools" style="--ml:auto; --d:flex; --fw:wrap; --ai:center; --g:.25rem .6rem; --m:0; --p:0;">
       {% block welcome-msg %}<span class="welcome">{% translate 'Welcome,' %} <strong>{% firstof user.get_short_name user.get_username %}</strong>.</span>{% endblock %}
       {% block userlinks %}
-        {% if site_url %}<a href="{{ site_url }}">{% translate 'View site' %}</a> /{% endif %}
+        {% startr_app_link as app %}{% if app %}<a href="{{ app.url }}" data-admin-app>{{ app.label }}</a> /{% endif %}
+        {% startr_admin_links as links %}{% for label, url in links %}<a href="{{ url }}" data-admin-link>{{ label }}</a> /{% endfor %}
         {% if user.is_active and user.is_staff %}{% url 'django-admindocs-docroot' as docsroot %}{% if docsroot %}<a href="{{ docsroot }}">{% translate 'Documentation' %}</a> /{% endif %}{% endif %}
         {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a> /{% endif %}
         <form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">{% translate 'Log out' %}</button></form>
