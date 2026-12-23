@@ -67,14 +67,23 @@
     placePill();
   };
 
-  // Mark every page link whose URL is the longest prefix of the path, then show its group.
-  const follow = (pathname) => {
-    const links = pages().map((a) => ({ a, path: new URL(a.getAttribute("href"), location.href).pathname }));
-    let best = "";
-    for (const { path } of links) if (pathname.startsWith(path) && path.length > best.length) best = path;
+  // The server decides which nav item is current (django_startr.nav.current_url)
+  // and the page carries its URL as data-nav-current, inside the region a swap
+  // replaces. null when the page carries none: then the marks stand.
+  const named = () => {
+    const el = document.querySelector("[data-nav-current]");
+    return el ? el.getAttribute("data-nav-current") : null;
+  };
+  const isTo = (a, url) => {
+    const to = new URL(a.getAttribute("href"), location.href);
+    return Boolean(url) && to.origin === location.origin && to.pathname === url;
+  };
+  // Mark the page links to one URL, then show its group.
+  const follow = (url) => {
+    const links = pages().map((a) => ({ a, on: isTo(a, url) }));
     let index = shown;
-    for (const { a, path } of links) {
-      if (best && path === best) {
+    for (const { a, on } of links) {
+      if (on) {
         a.setAttribute("aria-current", "page");
         index = rows.findIndex((row) => row.contains(a));
       } else a.removeAttribute("aria-current");
@@ -98,11 +107,10 @@
     if (!a || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     follow(new URL(a.getAttribute("href"), location.href).pathname);
   });
-  document.addEventListener("swap:after", (event) => {
-    const url = event.detail && event.detail.url ? new URL(event.detail.url, location.href) : location;
-    follow(url.pathname);
+  document.addEventListener("swap:after", () => {
+    const url = named();
+    if (url !== null) follow(url);
   });
-  addEventListener("popstate", () => follow(location.pathname));
 
   // First paint: place the indicators without a glide from zero. The kit gives a
   // prop-driven transition (`[style*="--tn:"]`) !important, which only an inline

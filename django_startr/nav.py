@@ -338,17 +338,40 @@ def icon_paths(item):
     return icons.get(item.get("slug")) or icons.get(item.get("name")) or icons["page"]
 
 
-def with_current(items, path):
-    """Mark ``current`` on every item whose URL is the longest prefix of ``path``.
+def current_url(items, path, owner=None):
+    """The URL of the nav item the page at ``path`` belongs to, or "": the one rule, decided here only.
+
+    ``owner`` first, when it is one of the items (``owner_url``: an app whose pages sit outside its nav
+    item's URL names that item). Else the longest item URL the path starts with; the app's root
+    (``STARTR_APP_URL``, default "/") only for its own page, so a page under no item marks nothing.
+    """
+    urls = {item["url"] for item in items}
+    if owner in urls:
+        return owner
+    root = getattr(settings, "STARTR_APP_URL", "/")
+    return max((url for url in urls if (path == url if url == root else path.startswith(url))), key=len, default="")
+
+
+def owner_url(request):
+    """The nav item an app names for its pages: ``STARTR_NAV_OWNERS`` maps a URL namespace to a route name."""
+    match = getattr(request, "resolver_match", None)
+    name = (getattr(settings, "STARTR_NAV_OWNERS", None) or {}).get(match.namespace) if match else None
+    try:
+        return reverse(name) if name else None
+    except NoReverseMatch:
+        return None
+
+
+def with_current(items, path, owner=None):
+    """Mark ``current`` on every item whose URL is ``current_url``.
 
     Every copy, not the first: a page can be rendered twice (dock and sheet,
-    one shown per width), and the one on screen must carry the mark.
+    one shown per width), and the one on screen must carry the mark. The page
+    carries the answer too (``startr_nav_current``, for ``data-nav-current``
+    inside the swapped region), so the scripts redraw after a swap and never
+    decide for themselves.
     """
-    best = ""
-    for item in items:
-        url = item["url"]
-        if path.startswith(url) and len(url) > len(best):
-            best = url
+    best = current_url(items, path, owner)
     for item in items:
         item["current"] = bool(best) and item["url"] == best
     return items
@@ -511,10 +534,14 @@ def _engine():
     """
     from django.template import Engine
 
+    # Cached unless DEBUG: runserver clears only the TEMPLATES engines, so a cached private engine
+    # would serve an edited nav template stale until the process restarts.
+    loaders = ["django.template.loaders.filesystem.Loader"]
     return Engine(
         dirs=[str(Path(__file__).resolve().parent / "templates")],
         libraries={"startr_nav": "django_startr.templatetags.startr_nav", "static": "django.templatetags.static"},
         debug=settings.DEBUG,
+        loaders=loaders if settings.DEBUG else [("django.template.loaders.cached.Loader", loaders)],
     )
 
 
@@ -530,7 +557,7 @@ def render_nav(request, kind="dock", items=None, groups=None, tail=None):
     path = getattr(request, "path", "") or ""
     if items is None:
         items = nav_items(request)
-    with_current(items, path)
+    with_current(items, path, owner_url(request))
     context = {"items": items, "path": path, "kind": kind, "tail": tail, "more": {"slug": "more", "name": "more", "label": "More"}}
     if kind == "dock":
         dock = dock_items(items)
@@ -545,6 +572,8 @@ def render_nav(request, kind="dock", items=None, groups=None, tail=None):
         context.update(user_context(request))
         context["top"] = [item for item in menu if item.get("extra")]
         context["groups"] = nav_groups([item for item in menu if not item.get("extra")])
+        # The page on screen when it lives in this menu: the avatar says so, since nothing else on screen does.
+        context["here"] = next((item for item in menu if item["current"]), None)
     else:
         context["groups"] = groups if groups is not None else nav_groups(items)
         current = next((label for label, members in context["groups"] if any(m["current"] for m in members)), None)
@@ -555,9 +584,11 @@ def render_nav(request, kind="dock", items=None, groups=None, tail=None):
 def startr_nav(request):
     """Context processor. Puts ``startr_nav`` in front of every template, with the
     dock, the groups, the request path and ``startr_nav_html(kind)``."""
-    items = with_current(nav_items(request), getattr(request, "path", "") or "")
+    items = with_current(nav_items(request), getattr(request, "path", "") or "", owner_url(request))
     return {
         "startr_nav": items,
+        # The current item's URL, for the page to carry as data-nav-current where a swap brings it in.
+        "startr_nav_current": next((item["url"] for item in items if item["current"]), ""),
         "startr_nav_dock": dock_items(items),
         "startr_nav_groups": nav_groups(items),
         "startr_nav_path": getattr(request, "path", "") or "",

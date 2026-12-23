@@ -6,9 +6,14 @@ first, such as the admin, then its internal pages grouped by app. A plain
 <details>, so it works with JavaScript off; nav-user.js closes it on Escape,
 on a click outside and after a link is followed. The shell places it (e.g. a
 wrapper with --ml:auto); looks are inline props with kit tokens.
-{% endcomment %}{% if user_name %}{% with link_s="--d:flex; --ai:center; --g:.6rem; --p:.45rem .6rem; --radius:.5rem; --c:var(--text-main); --c-on:var(--primary); --bg-hover:var(--primary-tint); --bg-on:var(--primary-tint); --oe-focus:2px solid var(--primary); --oo:-2px; --size:.9rem; text-decoration:none;" muted="color-mix(in srgb, var(--text-main) 70%, var(--background))" %}
+When the page on screen is one of its own, the avatar carries a ring and the
+page's name (``here``).
+{% endcomment %}{% if user_name %}{% with link_s="--d:flex; --ai:center; --g:.6rem; --p:.45rem .6rem; --radius:.5rem; --c:var(--text-main); --c-on:var(--primary); --bg-hover:var(--primary-tint); --bg-on:var(--primary-tint); --oe-focus:2px solid var(--primary); --oo:-2px; --size:.9rem; text-decoration:none;" muted="color-mix(in srgb, var(--text-main) 70%, var(--background))" here_s="--d:none; --d-sm:inline; --mr:.5rem;" %}
 <details data-user-menu style="--pos:relative; --m:0; --p:0; --b:0; --bg:transparent; --radius:0;">
-  <summary aria-label="Account: {{ user_name }}" title="{{ user_name }}" style="--d:inline-flex; --ai:center; --jc:center; --w:36px; --h:36px; --m:0; --p:0; --b:0; --radius:50%; --bg:linear-gradient(135deg, var(--primary), var(--secondary)); --c:var(--color-7); --size:.8rem; --weight:700; --ls:none; --cur:pointer; --oe-focus:2px solid var(--primary); --oo:2px;">{{ user_initials }}</summary>
+  {% comment %}When the page on screen lives in this menu, the avatar carries a ring and, from sm up, the page's name:
+  nothing else on screen says where you are. nav-user.js keeps both true after a swap, from the template below.{% endcomment %}
+  <summary aria-label="Account: {{ user_name }}{% if here %}, on {{ here.label }}{% endif %}" title="{{ user_name }}"{% if here %} data-on{% endif %} style="--d:inline-flex; --ai:center; --m:0; --p:0; --b:0; --bg:transparent; --c:var(--primary); --size:.85rem; --weight:600; --ls:none; --cur:pointer; --radius:999px; --oe-focus:2px solid var(--primary); --oo:2px;">{% if here %}<span data-user-here style="{{ here_s }}">{{ here.label }}</span>{% endif %}<span aria-hidden="true" style="--d:inline-flex; --ai:center; --jc:center; --w:36px; --h:36px; --radius:50%; --bg:linear-gradient(135deg, var(--primary), var(--secondary)); --c:var(--color-7); --size:.8rem; --weight:700; --boxs-in-on:0 0 0 2px var(--background), 0 0 0 4px var(--primary);">{{ user_initials }}</span></summary>
+  <template data-user-here-template><span data-user-here style="{{ here_s }}"></span></template>
   <div style="--pos:absolute; --top:calc(100% + .5rem); --right:0; --z:70; --w:17rem; --maxw:calc(100vw - 2rem); --maxh:calc(100dvh - 8rem); --of:auto; --d:grid; --g:.15rem; --p:.5rem; --bg:var(--background); --b:1px solid var(--border); --radius:.75rem; --boxs:0 12px 30px rgba(0, 0, 0, .15);">
     {# The name and Log out stay put while a long back office scrolls between them. #}
     <div style="--pos:sticky; --top:-.5rem; --z:1; --bg:var(--background); --p:.4rem .6rem .6rem; --mb:.25rem; --bb:1px solid var(--border);">

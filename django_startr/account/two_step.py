@@ -211,6 +211,15 @@ def reset(user) -> bool:
     return bool(Authenticator.objects.filter(user=user).delete()[0])
 
 
+@transaction.atomic
+def rekey_all() -> int:
+    """Every authenticator, re-encrypted under the first key; none, if one of them fails."""
+    done = 0
+    for auth in Authenticator.objects.all():
+        done += Authenticator.objects.filter(pk=auth.pk).update(seed_ciphertext=sealed.rekey(auth.seed_ciphertext))
+    return done
+
+
 # ---------- The session
 
 PASSED, HALFWAY, SEED, MOVING = "two_step", "two_step_from", "two_step_seed", "two_step_moving"

@@ -395,7 +395,7 @@ All settings are optional.
 | `STARTR_SSO_BACKENDS` | Auth backends whose sign-ins bring their own second step | none |
 | `STARTR_ACCOUNT_SECTIONS` | Dotted callables, `f(request)` giving `{"title", "template", ...}` or `None` | none |
 
-`manage.py two_step list`, `unlock USERNAME` and `reset USERNAME` run it from the server. `manage.py check` refuses two-step sign-in without its key (`startr.E010`) or with the middleware out of order (`startr.E011`). Its tests run inside your project: `manage.py test django_startr.account`.
+`manage.py two_step list`, `unlock USERNAME`, `reset USERNAME` and `rekey` (after a new secrets key) run it from the server. `manage.py check` refuses two-step sign-in without its key (`startr.E010`) or with the middleware out of order (`startr.E011`). Its tests run inside your project: `manage.py test django_startr.account`.
 
 ## 📋 Best Practices
 

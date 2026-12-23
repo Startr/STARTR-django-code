@@ -85,19 +85,22 @@
     raf = requestAnimationFrame(step);
   };
 
-  // Mark every link whose URL is the longest prefix of the path, as the server
-  // does. A primary page sits in the dock and in the sheet, one copy shown per
-  // width; both copies carry the mark, so the visible one always has it.
-  const mark = (pathname) => {
-    const links = [...dock.querySelectorAll("a[href]")]
-      .map((a) => ({ a, path: new URL(a.getAttribute("href"), location.href) }))
-      .filter(({ path }) => path.origin === location.origin);
-    let best = "";
-    for (const { path } of links) {
-      if (pathname.startsWith(path.pathname) && path.pathname.length > best.length) best = path.pathname;
-    }
-    for (const { a, path } of links) {
-      if (best && path.pathname === best) a.setAttribute("aria-current", "page");
+  // The server decides which nav item is current (django_startr.nav.current_url)
+  // and the page carries its URL as data-nav-current, inside the region a swap
+  // replaces. null when the page carries none: then the marks stand.
+  const named = () => {
+    const el = document.querySelector("[data-nav-current]");
+    return el ? el.getAttribute("data-nav-current") : null;
+  };
+  const isTo = (a, url) => {
+    const to = new URL(a.getAttribute("href"), location.href);
+    return Boolean(url) && to.origin === location.origin && to.pathname === url;
+  };
+  // Mark the links to one URL. A primary page sits in the dock and in the
+  // sheet, one copy shown per width; both carry the mark, so the visible one has it.
+  const mark = (url) => {
+    for (const a of dock.querySelectorAll("a[href]")) {
+      if (isTo(a, url)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
   };
@@ -148,14 +151,14 @@
     settle(true);
   });
 
-  // After a swap or a history move, the address is the truth. swap:after
-  // carries the URL that landed, in case the history entry is written later.
-  // A swap keeps the header, so nothing resets focus: move it into <main>, as a
-  // full load would, so a keyboard or screen-reader user lands on the new page.
+  // After a swap (a click, or Back and Forward, which the swap script owns)
+  // the new page names its nav item. A swap keeps the header, so nothing resets
+  // focus: move it into <main>, as a full load would, so a keyboard or
+  // screen-reader user lands on the new page.
   const main = document.querySelector("main");
   const follow = (event) => {
-    const url = event && event.detail && event.detail.url ? new URL(event.detail.url, location.href) : location;
-    mark(url.pathname);
+    const url = named();
+    if (url !== null) mark(url);
     settle(true);
     if (event && event.type === "swap:after" && main) {
       main.setAttribute("tabindex", "-1");
@@ -163,7 +166,6 @@
     }
   };
   document.addEventListener("swap:after", follow);
-  addEventListener("popstate", () => follow());
 
   // More closes on Escape and on a click or tap outside it.
   if (more) {

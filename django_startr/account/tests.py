@@ -20,7 +20,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 
-from django_startr import sealed
 from django_startr.account import checks
 from django_startr.account import two_step as service
 from django_startr.account.models import Authenticator, PasswordTries
@@ -321,9 +320,9 @@ class ReviewTest(TwoStepCase):
 
     def test_a_rotated_key_keeps_authenticators_working(self):
         self.set_up()
-        new, auth = Fernet.generate_key().decode(), Authenticator.objects.get()
+        new = Fernet.generate_key().decode()
         with mock.patch.dict("os.environ", {"STARTR_SECRETS_KEY": f"{new},{os.environ['STARTR_SECRETS_KEY']}"}):
-            Authenticator.objects.update(seed_ciphertext=sealed.rekey(auth.seed_ciphertext))
+            call_command("two_step", "rekey", stdout=StringIO())
         with mock.patch.dict("os.environ", {"STARTR_SECRETS_KEY": new}):
             self.assertTrue(service.check(self.user, self.code()))
 

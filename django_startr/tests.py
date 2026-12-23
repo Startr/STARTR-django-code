@@ -903,6 +903,34 @@ class NavRenderTest(unittest.TestCase):
         self.nav.with_current(items, "/app/widgets/3/")
         self.assertEqual([item["current"] for item in items], [False, True, True])
 
+    def test_the_app_root_is_current_on_its_own_page_only(self):
+        from django.test import override_settings
+        items = [{"url": "/app/", "label": "Home"}, {"url": "/app/widgets/", "label": "W"}, {"url": "/admin/", "label": "Settings"}]
+        with override_settings(STARTR_APP_URL="/app/"):
+            for path, marks in (("/app/", [True, False, False]), ("/app/settings/", [False, False, False]),
+                                ("/app/widgets/3/", [False, True, False]), ("/admin/users/", [False, False, True])):
+                with self.subTest(path=path):
+                    self.nav.with_current(items, path)
+                    self.assertEqual([item["current"] for item in items], marks)
+
+    def test_an_owner_wins_when_it_is_one_of_the_items(self):
+        items = [{"url": "/app/", "label": "Home"}, {"url": "/app/widgets/", "label": "W"}]
+        self.assertEqual(self.nav.current_url(items, "/app/ask/", owner="/app/widgets/"), "/app/widgets/")
+        self.assertEqual(self.nav.current_url(items, "/app/widgets/1/", owner="/gone/"), "/app/widgets/")
+
+    def test_owner_url_reads_the_namespace_of_the_page(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from django.test import override_settings
+        request = self._request()
+        request.resolver_match = SimpleNamespace(namespace="answers")
+        with override_settings(STARTR_NAV_OWNERS={"answers": "chat:index"}), \
+                mock.patch.object(self.nav, "reverse", side_effect=lambda name: "/app/chat/"):
+            self.assertEqual(self.nav.owner_url(request), "/app/chat/")
+        request.resolver_match = SimpleNamespace(namespace="other")
+        with override_settings(STARTR_NAV_OWNERS={"answers": "chat:index"}):
+            self.assertIsNone(self.nav.owner_url(request))
+
     def test_the_dock_defaults_to_the_first_four_primary_pages(self):
         items = self._items()
         dock = self.nav.dock_items(items)
@@ -1027,13 +1055,35 @@ class NavRenderTest(unittest.TestCase):
         with mock.patch.object(self.nav, "reverse", side_effect=lambda name: "/out/" if name == "logout" else "/x/"):
             html = self.nav.render_nav(request, "user", items=items)
         self.assertIn("data-user-menu", html)
-        self.assertIn(">AL</summary>", html)
+        self.assertIn(">AL</span></summary>", html)
+        self.assertNotIn("data-on", html.split("</summary>")[0])  # no page of the menu is on screen
         self.assertIn('aria-label="Account: Ada Lovelace"', html)
         self.assertIn("ada@example.com", html)
         self.assertLess(html.index('href="/admin/"'), html.index('href="/2/"'))  # staff extras first
         self.assertIn('action="/out/"', html)
         self.assertIn('name="csrfmiddlewaretoken"', html)
         self.assertNotIn('href="/0/"', html)  # an everyday page stays in the dock
+
+    def test_no_comment_in_the_nav_templates_spans_lines(self):
+        """Django's {# #} is one line only: a comment over two lines is printed on the page."""
+        from pathlib import Path
+        for path in sorted((Path(self.nav.__file__).resolve().parent / "templates").rglob("*.html")):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                if "{#" in line:
+                    with self.subTest(template=path.name, line=number):
+                        self.assertIn("#}", line[line.index("{#"):])
+
+    def test_the_avatar_says_when_the_page_on_screen_is_in_the_menu(self):
+        from unittest import mock
+        request = self._request("/admin/users/")
+        request.user = self._person()
+        items = self._items(skip_primary=(2,)) + [self._settings_extra()]
+        with mock.patch.object(self.nav, "reverse", side_effect=lambda name: "/out/" if name == "logout" else "/x/"):
+            html = self.nav.render_nav(request, "user", items=items)
+        summary = html.split("</summary>")[0]
+        self.assertIn(" data-on ", summary)
+        self.assertIn("data-user-here", summary)
+        self.assertIn('aria-label="Account: Ada Lovelace, on ', summary)
 
     def test_no_user_menu_for_an_anonymous_viewer_and_no_form_without_a_logout_route(self):
         self.assertEqual(self.nav.render_nav(self._request(), "user", items=self._items()).strip(), "")
